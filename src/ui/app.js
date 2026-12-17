@@ -314,7 +314,7 @@ function renderSites() {
     <h1>Sites e resgates</h1>
     <p class="lead">Antes de qualquer resgate, a extensão valida o acesso a <strong>todos</strong> os sites.
       Se um site falhar por credenciais, ela resgata nos outros e te avisa qual não deu certo.
-      Ligue ou desligue o resgate de cada site quando quiser: ao desligar, o resgate em andamento para no próximo jogo.</p>
+      A verificação e os resgates acontecem uma vez por dia. Ligue ou desligue o resgate de cada site quando quiser: ao desligar, o resgate em andamento para no próximo jogo.</p>
     <div class="toolbar">
       <button class="btn primary" data-action="validate">Validar todos os acessos</button>
       <button class="btn" data-action="claimAll">Resgatar em todos os sites ligados</button>
@@ -366,8 +366,8 @@ function renderSettings() {
     <p class="lead">Tudo é salvo apenas neste navegador (chrome.storage.local). O liga/desliga de cada site fica em <a href="#/sites">Sites e resgates</a>.</p>
     <div class="panel">
       <div class="field">
-        <label for="interval">Verificar e resgatar a cada<small>Com que frequência a extensão consulta as lojas (e resgata nos sites ligados).</small></label>
-        <select id="interval">${[1, 3, 6, 12, 24].map((h) => `<option value="${h}" ${s.intervalHours === h ? 'selected' : ''}>${h} hora${h > 1 ? 's' : ''}</option>`).join('')}</select>
+        <label>Frequência<small>A extensão consulta as lojas (e resgata nos sites ligados) uma vez por dia. Use “Atualizar” se quiser ver antes.</small></label>
+        <span>1x ao dia</span>
       </div>
       <div class="field">
         <label for="notifications">Notificações<small>Resgates feitos, falhas por credenciais e jogos novos fora da biblioteca.</small></label>
@@ -390,7 +390,6 @@ function renderSettings() {
     </div>`;
 
   const save = async (patch) => { settings = await send('saveSettings', { patch }); toast('Configuração salva'); };
-  view.querySelector('#interval').addEventListener('change', (e) => save({ intervalHours: Number(e.target.value) }));
   view.querySelector('#notifications').addEventListener('change', (e) => save({ notifications: e.target.checked }));
   view.querySelector('#bgtab').addEventListener('change', (e) => save({ allowBackgroundTab: e.target.checked }));
   view.querySelector('#country').addEventListener('change', async (e) => {
@@ -500,7 +499,7 @@ document.addEventListener('change', async (e) => {
   const { site, field } = input.dataset;
   settings = await send('setSite', { provider: site, patch: { [field]: input.checked } });
   const name = SITE_INFO[site]?.name;
-  if (field === 'autoClaim') toast(input.checked ? `Resgate ligado na ${name}: começando agora` : `Resgate desligado na ${name}: para no próximo jogo`, 4000);
+  if (field === 'autoClaim') toast(input.checked ? `Resgate ligado na ${name}: acontece na verificação diária (ou clique em Resgatar agora)` : `Resgate desligado na ${name}: para no próximo jogo`, 5000);
   route();
 });
 
@@ -518,5 +517,5 @@ chrome.storage.onChanged.addListener((changes, area) => {
   await reload();
   startTicker();
   const latest = Math.max(0, ...Object.values(state.providers).map((p) => p.updatedAt || 0));
-  if (Date.now() - latest > 30 * 60 * 1000 && !(await send('isRunning'))) doRun('refresh', 'Buscando jogos grátis…');
+  if (Date.now() - latest > 24 * 60 * 60 * 1000 && !(await send('isRunning'))) doRun('refresh', 'Buscando jogos grátis…');
 })();

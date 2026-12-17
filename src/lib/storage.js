@@ -4,7 +4,7 @@
 export const DEFAULT_SETTINGS = {
   locale: 'pt-BR',
   country: 'BR',
-  intervalHours: 6,
+  intervalHours: 24, // fixo: uma verificação por dia
   notifications: true,
   allowBackgroundTab: true,
   // Por site: monitor = consultar a loja; autoClaim = resgatar sozinho.

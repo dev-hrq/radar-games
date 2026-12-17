@@ -28,10 +28,19 @@ const RESULT_TEXT = {
 // Utilidades
 // ---------------------------------------------------------------------------
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Uma verificação automática por dia. */
 async function scheduleAlarm() {
-  const { intervalHours } = await getSettings();
+  const { lastCycleAt = 0 } = await chrome.storage.local.get('lastCycleAt');
+  const dueIn = Math.max(1, Math.ceil((lastCycleAt + DAY_MS - Date.now()) / 60000));
   await chrome.alarms.clear(ALARM);
-  chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: Math.max(1, intervalHours) * 60 });
+  chrome.alarms.create(ALARM, { delayInMinutes: dueIn, periodInMinutes: 24 * 60 });
+}
+
+async function dailyCycleIsDue() {
+  const { lastCycleAt = 0 } = await chrome.storage.local.get('lastCycleAt');
+  return Date.now() - lastCycleAt >= DAY_MS - 5 * 60 * 1000;
 }
 
 function notify(id, title, message, hash = '') {
@@ -172,6 +181,7 @@ async function runCycle({ reason = 'manual', claim = null } = {}) {
       }
     }
     await addHistory(history);
+    if (reason !== 'manual') await chrome.storage.local.set({ lastCycleAt: Date.now() });
     await updateBadge();
     await notifyCycle({ states, history, failedCreds, settings });
     console.info('[radar] ciclo concluído:', reason);
@@ -256,17 +266,18 @@ function openApp(hash = '') {
 // ---------------------------------------------------------------------------
 
 chrome.runtime.onInstalled.addListener(async () => {
+  if (await dailyCycleIsDue()) await runCycle({ reason: 'install', claim: 'auto' });
   await scheduleAlarm();
-  runCycle({ reason: 'install' });
 });
 
+// Ao abrir o Chrome, só verifica se a verificação do dia ainda não aconteceu
 chrome.runtime.onStartup.addListener(async () => {
+  if (await dailyCycleIsDue()) await runCycle({ reason: 'startup', claim: 'auto' });
   await scheduleAlarm();
-  runCycle({ reason: 'startup', claim: 'auto' });
 });
 
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === ALARM) runCycle({ reason: 'alarm', claim: 'auto' });
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === ALARM && (await dailyCycleIsDue())) runCycle({ reason: 'alarm', claim: 'auto' });
 });
 
 chrome.notifications.onClicked.addListener((id) => {
@@ -300,14 +311,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       case 'getSettings': return getSettings();
       case 'saveSettings': {
-        const s = await saveSettings(msg.patch || {});
-        await scheduleAlarm();
-        return s;
+        const { intervalHours, ...patch } = msg.patch || {}; // intervalo é fixo (1x ao dia)
+        return saveSettings(patch);
       }
       case 'setSite': {
         const s = await setSite(msg.provider, msg.patch || {});
-        // Ligou o resgate: já começa. Desligou: o ciclo em andamento para no próximo jogo.
-        if (msg.patch?.autoClaim === true) runCycle({ reason: 'toggle-on', claim: msg.provider });
+        // Desligou: o ciclo em andamento para no próximo jogo.
+        // Ligou: entra no próximo ciclo diário (ou use "Resgatar agora").
         return s;
       }
       case 'wipe': {

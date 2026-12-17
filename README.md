@@ -31,7 +31,7 @@ Extensão para Google Chrome que encontra jogos grátis na **Epic Games Store**,
 
 | Recurso | Detalhe |
 |---|---|
-| 🔎 **Varre as lojas** | Consulta periodicamente (1 h a 24 h, você escolhe) os jogos grátis atuais e os próximos, incluindo os "jogos misteriosos" da Epic, com contagem regressiva. |
+| 🔎 **Varre as lojas** | Consulta **uma vez por dia** os jogos grátis atuais e os próximos, incluindo os "jogos misteriosos" da Epic, com contagem regressiva. |
 | ✅ **Valida seus acessos** | Antes de qualquer resgate, testa se você está conectado em **cada** loja neste Chrome. |
 | 📚 **Confere sua biblioteca** | Marca cada jogo como **Na biblioteca** (verde) ou **Não está na biblioteca** (laranja). |
 | 🤖 **Resgate automático por site** | Liga e desliga por loja. Ao desligar, o resgate em andamento para no próximo jogo. |
@@ -55,7 +55,7 @@ Extensão para Google Chrome que encontra jogos grátis na **Epic Games Store**,
 - **Jogo fora da biblioteca:** página de detalhe no estilo de página de produto, com destaque laranja *"Este jogo ainda não está na sua biblioteca"*. Mostra preço original riscado, `-100%`, data de término, desenvolvedora, editora e os botões **Resgatar agora**, **Abrir na loja** e **Já resgatei — verificar de novo**.
 - **Sites e resgates:** estado de cada loja (Conectado / Desconectado / Não verificado), com os interruptores **Resgate automático** e **Monitorar este site** e os botões **Validar todos os acessos**, **Resgatar em todos os sites ligados** e **Parar resgates**.
 - **Histórico:** tudo o que foi tentado, com o resultado.
-- **Configurações:** intervalo, notificações, país da loja e botão para apagar todos os dados.
+- **Configurações:** notificações, país da loja e botão para apagar todos os dados.
 
 ## Instalação (modo desenvolvedor)
 
@@ -77,7 +77,7 @@ Para **atualizar**, baixe a nova versão por cima da pasta e clique em ↻ no ca
 1. **Entre nas lojas neste Chrome**, normalmente: [Epic](https://store.epicgames.com), [GOG](https://www.gog.com), [Amazon Luna](https://luna.amazon.com/claims/home) e [Steam](https://store.steampowered.com). A extensão nunca pede sua senha.
 2. Abra o painel (ícone → **Abrir painel**) e vá em **Sites e resgates**.
 3. Clique em **Validar todos os acessos**. Cada loja deve aparecer como **Conectado**.
-4. Ligue o **Resgate automático** nas lojas que quiser. O resgate começa na hora e depois se repete no intervalo escolhido em **Configurações**.
+4. Ligue o **Resgate automático** nas lojas que quiser. O resgate acontece na verificação diária. Para não esperar, clique em **Resgatar agora**.
 5. Para resgatar um jogo específico, abra-o em **Descobrir** e clique em **Resgatar agora**.
 
 O resgate automático vem **desligado** em todas as lojas. Você decide site por site.
@@ -103,9 +103,9 @@ O painel também mostra uma faixa com o botão **Entrar na loja**. Para não inc
 ## Como funciona o resgate automático
 
 ```
-Alarme (a cada N horas) ─┐
-"Resgatar agora" ────────┼─► 1. Valida TODOS os acessos
-Liga o interruptor ──────┘   2. Lista jogos grátis + confere a biblioteca
+Alarme (1x ao dia) ──────┐
+Abrir o Chrome* ─────────┼─► 1. Valida TODOS os acessos
+"Resgatar agora" ────────┘   2. Lista jogos grátis + confere a biblioteca
                               3. Para cada loja com resgate LIGADO e acesso OK:
                                    para cada jogo grátis fora da biblioteca:
                                      • o interruptor ainda está ligado? senão, PARA
@@ -115,6 +115,8 @@ Liga o interruptor ──────┘   2. Lista jogos grátis + confere a bi
                               4. Confere a biblioteca de novo para CONFIRMAR
                               5. Notifica: resgatados, falhas e lojas sem acesso
 ```
+
+\* Ao abrir o Chrome, a extensão só verifica se a verificação do dia ainda não aconteceu. Assim, as lojas são consultadas **no máximo uma vez a cada 24 h** automaticamente. Atualizações manuais (**Atualizar**, **Resgatar agora**) não contam para esse limite.
 
 **Regras de segurança do resgate**
 
@@ -163,7 +165,7 @@ Resultados possíveis no histórico: `Resgatado`, `Já estava na biblioteca`, `S
 | Permissão | Para quê |
 |---|---|
 | `storage` | Guardar lista, histórico e preferências **localmente**. |
-| `alarms` | Agendar as verificações periódicas. |
+| `alarms` | Agendar a verificação diária. |
 | `notifications` | Avisar sobre resgates e falhas. |
 | `scripting` | Clicar nos botões de resgate e ler páginas sem API, dentro de abas das lojas. |
 | `store.epicgames.com`, `store-site-backend-static-ipv4.ak.epicgames.com` | Lista, detalhes, biblioteca e resgate da Epic. |
@@ -237,7 +239,7 @@ Campos principais de um `Game`: `key`, `provider`, `providerName`, `title`, `sta
 
 - As lojas podem mudar páginas e APIs a qualquer momento. Os resgates por clique (Epic, Amazon, brinde da GOG) são os mais sensíveis a isso. Quando algo falha, a extensão registra o motivo em vez de insistir.
 - O resgate automático na Epic **frequentemente** esbarra em CAPTCHA. Por decisão de projeto, a extensão não tenta contorná-lo.
-- O resgate só funciona com o Chrome aberto. O service worker roda nos horários agendados enquanto o navegador estiver aberto.
+- A verificação diária só roda com o Chrome aberto. Se o Chrome estiver fechado na hora, ela acontece quando você abrir o navegador.
 - Os seletores de resgate não puderam ser testados com contas reais em todas as lojas durante o desenvolvimento. Relatos de problemas (issues) são bem-vindos.
 
 ## Aviso legal
