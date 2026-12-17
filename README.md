@@ -70,6 +70,8 @@ A extensão não está na Chrome Web Store. Para instalar:
 
 Requer Chrome 116 ou mais recente. Também funciona em Edge, Brave e Opera, que usam o mesmo motor.
 
+A versão instalada aparece no rodapé do painel e no popup. As mudanças de cada versão estão no [CHANGELOG](CHANGELOG.md).
+
 Para **atualizar**, baixe a nova versão por cima da pasta e clique em ↻ no card da extensão em `chrome://extensions`.
 
 ## Como usar

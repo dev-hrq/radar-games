@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Radar de Jogos Grátis",
   "short_name": "Jogos Grátis",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Encontra jogos grátis na Epic, GOG, Amazon Luna e Steam, mostra o que falta na sua biblioteca e resgata nos sites que você ligar. Tudo fica no seu computador.",
   "default_locale": "pt_BR",
   "minimum_chrome_version": "116",

@@ -65,4 +65,5 @@ $('claim').addEventListener('click', async () => {
   msg(res?.history?.length ? `${ok} resgatado(s). Detalhes no Histórico do painel.` : 'Nada para resgatar agora (ou nenhum site com resgate ligado).');
 });
 
+$('ver').textContent = `v${chrome.runtime.getManifest().version}`;
 render();

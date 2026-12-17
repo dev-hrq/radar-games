@@ -514,6 +514,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if ((changes.state || changes.history) && !['settings'].includes(currentRoute())) route();
 });
 
+document.getElementById('version').textContent = ` · v${chrome.runtime.getManifest().version}`;
+
 (async function init() {
   await reload();
   startTicker();
