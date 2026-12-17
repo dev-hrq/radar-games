@@ -114,6 +114,60 @@ export async function postJsonViaTab({ origin, url, body, allowBackgroundTab }) 
   }
 }
 
+/**
+ * Faz um fetch DENTRO de uma aba do site (mesma origem), onde o Chrome sempre
+ * envia os cookies da sua sessão. Usado para confirmar o login quando a
+ * chamada do service worker volta como "desconectado" — algo comum quando
+ * o Chrome bloqueia cookies de terceiros.
+ * Retorna o corpo como texto, ou lança TransportError.
+ */
+export async function fetchTextInTab({ origin, url, method = 'GET', body = null, allowBackgroundTab = true }) {
+  const tabs = await chrome.tabs.query({ url: `${origin}/*` });
+  let tab = tabs.find((t) => t.status === 'complete' && !t.discarded);
+  let created = false;
+  if (!tab) {
+    if (!allowBackgroundTab) throw new TransportError('Abertura de aba em segundo plano desativada');
+    tab = await chrome.tabs.create({ url: `${origin}/`, active: false });
+    created = true;
+    await waitForTabComplete(tab.id);
+  }
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      args: [url, method, body],
+      func: async (u, m, b) => {
+        try {
+          const r = await fetch(u, {
+            method: m,
+            credentials: 'include',
+            cache: 'no-store',
+            headers: b ? { 'content-type': 'application/json' } : undefined,
+            body: b ? JSON.stringify(b) : undefined,
+          });
+          return { ok: true, status: r.status, text: await r.text() };
+        } catch (e) {
+          return { ok: false, error: String(e) };
+        }
+      },
+    });
+    const out = injection?.result;
+    if (!out?.ok) throw new TransportError(`Falha na aba da loja: ${out?.error || 'sem resposta'}`);
+    return out.text;
+  } finally {
+    if (created) chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+
+/** Igual a fetchTextInTab, mas devolve JSON. */
+export async function fetchJsonInTab(opts) {
+  const text = await fetchTextInTab(opts);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new TransportError('Resposta não-JSON na aba da loja');
+  }
+}
+
 /** POST JSON tentando o caminho direto e caindo para a aba da loja se preciso. */
 export async function postJson({ origin, url, body, allowBackgroundTab = true }) {
   try {

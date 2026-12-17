@@ -7,6 +7,7 @@
 //   resgatar — aparecem só para consulta.
 
 import { runInNewTab } from '../lib/tabs.js';
+import { fetchTextInTab, fetchJsonInTab } from '../lib/transport.js';
 
 const STORE = 'https://store.steampowered.com';
 const header = (appid) => `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appid}/header.jpg`;
@@ -148,23 +149,34 @@ export function createSteamProvider() {
       return games;
     },
 
-    async checkSession() {
+    async checkSession({ allowBackgroundTab = true } = {}) {
+      this._viaTab = false;
       try {
-        const res = await fetch(`${STORE}/?l=portuguese`, { credentials: 'include', cache: 'no-store' });
-        const logged = parseLoggedIn(await res.text());
+        let logged = null;
+        try {
+          const res = await fetch(`${STORE}/?l=portuguese`, { credentials: 'include', cache: 'no-store' });
+          logged = parseLoggedIn(await res.text());
+        } catch { /* tenta pela aba */ }
+        if (logged === true) return { session: 'logged_in' };
+        // Direto disse "desconectado" (ou falhou): confirma dentro de uma aba da Steam
+        logged = parseLoggedIn(await fetchTextInTab({ origin: STORE, url: '/?l=portuguese', allowBackgroundTab }));
         if (logged === null) return { session: 'unknown', error: 'Não consegui ler o estado de login da Steam.' };
+        this._viaTab = logged;
         return { session: logged ? 'logged_in' : 'logged_out' };
       } catch (err) {
         return { session: 'unknown', error: err.message };
       }
     },
 
-    async checkOwnership(games) {
-      const s = await this.checkSession();
+    async checkOwnership(games, settings = {}) {
+      const s = await this.checkSession(settings);
       if (s.session !== 'logged_in') return s;
       try {
-        const res = await fetch(`${STORE}/dynamicstore/userdata/?t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
-        const owned = new Set(((await res.json()).rgOwnedApps || []).map(String));
+        const path = `/dynamicstore/userdata/?t=${Date.now()}`;
+        const data = this._viaTab
+          ? await fetchJsonInTab({ origin: STORE, url: path, allowBackgroundTab: settings.allowBackgroundTab !== false })
+          : await fetch(`${STORE}${path}`, { credentials: 'include', cache: 'no-store' }).then((r) => r.json());
+        const owned = new Set((data.rgOwnedApps || []).map(String));
         for (const g of games) {
           g.owned = owned.has(String(g.appid));
           g.ownedCheckedAt = Date.now();

@@ -228,7 +228,7 @@ Campos principais de um `Game`: `key`, `provider`, `providerName`, `title`, `sta
 
 | Sintoma | O que fazer |
 |---|---|
-| Loja aparece **Desconectado (credenciais)** | Entre na loja **neste** Chrome (mesmo perfil) e clique em **Validar todos os acessos**. |
+| Loja aparece **Desconectado (credenciais)** | Entre na loja **neste** Chrome e no **mesmo perfil** onde a extensão está instalada (cada perfil tem logins próprios), e clique em **Validar todos os acessos**. Antes de concluir "desconectado", a extensão confirma o login dentro de uma aba da própria loja. Por isso, bloquear cookies de terceiros não atrapalha. |
 | Epic: *"A loja pediu CAPTCHA"* | Normal na Epic. Abra o jogo pelo botão **Abrir na Epic Games Store** e conclua manualmente. |
 | Amazon: *"vincular a conta"* | Faça a vinculação uma vez no site da Amazon. Os próximos resgates daquela plataforma passam a funcionar. |
 | Aparecem abas abrindo e fechando | São os resgates e a leitura da Amazon, sempre em abas sem foco. Desligue **Monitorar** no site para evitar. |

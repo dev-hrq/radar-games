@@ -81,7 +81,8 @@ function renderBanner() {
       <div class="banner-text">
         <strong>Sem acesso à sua biblioteca em: ${esc(loggedOut.map((p) => p.name).join(', '))}.</strong>
         Você não está conectado ${loggedOut.length > 1 ? 'nessas lojas' : 'nessa loja'} neste Chrome. Entre pelo site da loja e
-        depois clique em <em>Validar acessos</em>. Os outros sites continuam funcionando normalmente.
+        depois clique em <em>Validar acessos</em>. Já entrou? Confira se foi <strong>neste mesmo perfil do Chrome</strong>
+        (cada perfil tem seus próprios logins). Os outros sites continuam funcionando normalmente.
       </div>
       <div class="banner-actions">
         <a class="btn primary small" href="#/sites">Ver sites</a>

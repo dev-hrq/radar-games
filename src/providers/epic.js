@@ -6,7 +6,7 @@
 //     detalhes (desenvolvedora, editora, preço original) e se o jogo
 //     já está na sua biblioteca (este último usa a sua sessão da loja).
 
-import { getJson, postJson } from '../lib/transport.js';
+import { getJson, postJson, fetchJsonInTab } from '../lib/transport.js';
 import { runInNewTab } from '../lib/tabs.js';
 
 export const STORE_ORIGIN = 'https://store.epicgames.com';
@@ -237,9 +237,25 @@ export async function epicClaimScript() {
   return { result: 'error', message: 'Não houve confirmação do pedido a tempo.' };
 }
 
-export function createEpicProvider({ post = postJson, get = getJson } = {}) {
+export function createEpicProvider({ post = postJson, get = getJson, inTab = fetchJsonInTab } = {}) {
   const gql = (query, variables, opts = {}) =>
     post({ origin: STORE_ORIGIN, url: GRAPHQL_URL, body: { query, variables }, ...opts });
+
+  // Consulta que depende da sua sessão. Se a chamada direta disser
+  // "não autenticado", repete dentro de uma aba da loja antes de concluir.
+  let useTab = false;
+  async function gqlSession(query, variables, { allowBackgroundTab = true } = {}) {
+    const body = { query, variables };
+    if (!useTab) {
+      try {
+        const json = await gql(query, variables, { allowBackgroundTab });
+        if (interpretEntitlement(json).session !== 'logged_out') return json;
+      } catch { /* tenta pela aba */ }
+    }
+    const json = await inTab({ origin: STORE_ORIGIN, url: GRAPHQL_URL, method: 'POST', body, allowBackgroundTab });
+    if (interpretEntitlement(json).session !== 'logged_out') useTab = true; // a aba funciona: usa ela no resto do ciclo
+    return json;
+  }
 
   async function enrich(game, { locale, country, allowBackgroundTab }) {
     if (!game.pageSlug) return game;
@@ -302,7 +318,8 @@ export function createEpicProvider({ post = postJson, get = getJson } = {}) {
      */
     async checkSession({ allowBackgroundTab = true } = {}) {
       try {
-        const json = await gql(Q_ENTITLED, { namespace: 'radar-check', offerId: 'radar-check' }, { allowBackgroundTab });
+        useTab = false;
+        const json = await gqlSession(Q_ENTITLED, { namespace: 'radar-check', offerId: 'radar-check' }, { allowBackgroundTab });
         const r = interpretEntitlement(json);
         // Com ids fictícios, qualquer resposta que não seja falha de autenticação indica sessão válida
         if (r.session === 'unknown' && json?.errors?.length) return { session: 'logged_in' };
@@ -322,7 +339,7 @@ export function createEpicProvider({ post = postJson, get = getJson } = {}) {
       let error = null;
       for (const g of checkable) {
         try {
-          const json = await gql(Q_ENTITLED, { namespace: g.namespace, offerId: g.offerId }, { allowBackgroundTab });
+          const json = await gqlSession(Q_ENTITLED, { namespace: g.namespace, offerId: g.offerId }, { allowBackgroundTab });
           const r = interpretEntitlement(json);
           if (r.session === 'logged_out') {
             session = 'logged_out';

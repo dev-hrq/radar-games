@@ -5,6 +5,7 @@
 //   carrinho da GOG, então a extensão abre a página para você concluir.
 
 import { runInNewTab } from '../lib/tabs.js';
+import { fetchJsonInTab } from '../lib/transport.js';
 
 const SITE = 'https://www.gog.com';
 const CURRENCY = { BR: 'BRL', US: 'USD', PT: 'EUR', DE: 'EUR', GB: 'GBP', AR: 'USD', MX: 'USD' };
@@ -57,6 +58,18 @@ export async function gogGiveawayClaimScript() {
 }
 
 export function createGogProvider() {
+  let viaTab = false; // true quando só a aba da loja enxerga a sua sessão
+
+  async function getAuthed(path, { allowBackgroundTab = true } = {}) {
+    if (!viaTab) {
+      try {
+        const res = await fetch(`${SITE}${path}`, { credentials: 'include', cache: 'no-store' });
+        if (res.ok) return await res.json();
+      } catch { /* tenta pela aba */ }
+    }
+    return fetchJsonInTab({ origin: SITE, url: path, allowBackgroundTab });
+  }
+
   return {
     id: 'gog',
     name: 'GOG',
@@ -123,20 +136,28 @@ export function createGogProvider() {
       return games;
     },
 
-    async checkSession() {
+    async checkSession({ allowBackgroundTab = true } = {}) {
+      viaTab = false;
       try {
-        const ud = await fetch(`${SITE}/userData.json`, { credentials: 'include', cache: 'no-store' }).then((r) => r.json());
+        let ud = null;
+        try {
+          ud = await fetch(`${SITE}/userData.json`, { credentials: 'include', cache: 'no-store' }).then((r) => r.json());
+        } catch { /* tenta pela aba */ }
+        if (ud?.isLoggedIn) return { session: 'logged_in' };
+        // Direto disse "desconectado" (ou falhou): confirma dentro de uma aba da GOG
+        ud = await fetchJsonInTab({ origin: SITE, url: '/userData.json', allowBackgroundTab });
+        viaTab = !!ud?.isLoggedIn;
         return { session: ud?.isLoggedIn ? 'logged_in' : 'logged_out' };
       } catch (err) {
         return { session: 'unknown', error: err.message };
       }
     },
 
-    async checkOwnership(games) {
-      const s = await this.checkSession();
+    async checkOwnership(games, settings = {}) {
+      const s = await this.checkSession(settings);
       if (s.session !== 'logged_in') return s;
       try {
-        const data = await fetch(`${SITE}/user/data/games`, { credentials: 'include', cache: 'no-store' }).then((r) => r.json());
+        const data = await getAuthed('/user/data/games', settings);
         const owned = new Set((data?.owned || []).map(String));
         for (const g of games) {
           if (g.gogId) {
