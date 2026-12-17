@@ -6,7 +6,7 @@
 //     detalhes (desenvolvedora, editora, preço original) e se o jogo
 //     já está na sua biblioteca (este último usa a sua sessão da loja).
 
-import { getJson, postJson, fetchJsonInTab } from '../lib/transport.js';
+import { getJson, postJson, fetchTextInTab } from '../lib/transport.js';
 import { runInNewTab } from '../lib/tabs.js';
 
 export const STORE_ORIGIN = 'https://store.epicgames.com';
@@ -237,25 +237,36 @@ export async function epicClaimScript() {
   return { result: 'error', message: 'Não houve confirmação do pedido a tempo.' };
 }
 
-export function createEpicProvider({ post = postJson, get = getJson, inTab = fetchJsonInTab } = {}) {
+/** Lê `isloggedin` do componente de navegação no HTML da loja. */
+export function parseEpicLoggedIn(html) {
+  const v = String(html || '').match(/<egs-navigation[^>]*\sisloggedin="(true|false)"/i)?.[1];
+  return v ? v === 'true' : null;
+}
+
+/**
+ * Roda na página do jogo (aba sem foco) e lê o botão de compra que a loja
+ * mostra para você: "Obter"/"Comprar" = fora da biblioteca;
+ * "Na biblioteca"/"Instalar" = já é seu. Autocontido.
+ */
+export async function epicPageStateScript() {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const text = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+  const OWNED = /^(na biblioteca|in library|possuído|owned|instalar|install|jogar|play)$/i;
+  const NOT_OWNED = /^(obter|get|resgatar|claim|comprar|comprar agora|buy now|buy|pré-venda|pre-purchase)$/i;
+  for (let i = 0; i < 50; i++) {
+    const nav = document.querySelector('egs-navigation');
+    const logged = nav ? nav.getAttribute('isloggedin') === 'true' : null;
+    if (logged === false) return { loggedIn: false, owned: null };
+    const btn = [...document.querySelectorAll('aside button, button')].find((b) => OWNED.test(text(b)) || NOT_OWNED.test(text(b)));
+    if (btn && logged !== null) return { loggedIn: logged, owned: OWNED.test(text(btn)), button: text(btn) };
+    await sleep(400);
+  }
+  return { loggedIn: null, owned: null, error: 'Botão de compra não encontrado na página do jogo.' };
+}
+
+export function createEpicProvider({ post = postJson, get = getJson } = {}) {
   const gql = (query, variables, opts = {}) =>
     post({ origin: STORE_ORIGIN, url: GRAPHQL_URL, body: { query, variables }, ...opts });
-
-  // Consulta que depende da sua sessão. Se a chamada direta disser
-  // "não autenticado", repete dentro de uma aba da loja antes de concluir.
-  let useTab = false;
-  async function gqlSession(query, variables, { allowBackgroundTab = true } = {}) {
-    const body = { query, variables };
-    if (!useTab) {
-      try {
-        const json = await gql(query, variables, { allowBackgroundTab });
-        if (interpretEntitlement(json).session !== 'logged_out') return json;
-      } catch { /* tenta pela aba */ }
-    }
-    const json = await inTab({ origin: STORE_ORIGIN, url: GRAPHQL_URL, method: 'POST', body, allowBackgroundTab });
-    if (interpretEntitlement(json).session !== 'logged_out') useTab = true; // a aba funciona: usa ela no resto do ciclo
-    return json;
-  }
 
   async function enrich(game, { locale, country, allowBackgroundTab }) {
     if (!game.pageSlug) return game;
@@ -317,13 +328,18 @@ export function createEpicProvider({ post = postJson, get = getJson, inTab = fet
      * "authentication failed" quando não há sessão.
      */
     async checkSession({ allowBackgroundTab = true } = {}) {
+      // A API de biblioteca da Epic não aceita mais o login do navegador
+      // (responde 401 mesmo logado). O marcador isloggedin da página é confiável.
       try {
-        useTab = false;
-        const json = await gqlSession(Q_ENTITLED, { namespace: 'radar-check', offerId: 'radar-check' }, { allowBackgroundTab });
-        const r = interpretEntitlement(json);
-        // Com ids fictícios, qualquer resposta que não seja falha de autenticação indica sessão válida
-        if (r.session === 'unknown' && json?.errors?.length) return { session: 'logged_in' };
-        return { session: r.session, error: r.error };
+        let logged = null;
+        try {
+          const res = await fetch(`${STORE_ORIGIN}/pt-BR/`, { credentials: 'include', cache: 'no-store' });
+          logged = parseEpicLoggedIn(await res.text());
+        } catch { /* tenta pela aba */ }
+        if (logged === true) return { session: 'logged_in' };
+        logged = parseEpicLoggedIn(await fetchTextInTab({ origin: STORE_ORIGIN, url: '/pt-BR/', allowBackgroundTab }));
+        if (logged === null) return { session: 'unknown', error: 'Não consegui ler o estado de login da Epic.' };
+        return { session: logged ? 'logged_in' : 'logged_out' };
       } catch (err) {
         return { session: 'unknown', error: err.message };
       }
@@ -332,32 +348,32 @@ export function createEpicProvider({ post = postJson, get = getJson, inTab = fet
     /**
      * Marca game.owned em cada jogo grátis. Retorna o estado da sessão.
      */
-    async checkOwnership(games, { allowBackgroundTab = true } = {}) {
-      const checkable = games.filter((g) => g.status === 'free' && g.namespace && g.offerId);
-      if (!checkable.length) return this.checkSession({ allowBackgroundTab });
-      let session = 'unknown';
+    async checkOwnership(games, settings = {}) {
+      const s = await this.checkSession(settings);
+      if (s.session !== 'logged_in') return s;
       let error = null;
-      for (const g of checkable) {
+      for (const g of games.filter((x) => x.status === 'free' && x.pageSlug)) {
+        // 1) API (caso a Epic volte a aceitar o login do navegador)
+        if (g.namespace && g.offerId) {
+          try {
+            const r = interpretEntitlement(await gql(Q_ENTITLED, { namespace: g.namespace, offerId: g.offerId }, settings));
+            if (r.session === 'logged_in') {
+              Object.assign(g, { owned: r.owned, partial: r.partial, ownedCheckedAt: Date.now() });
+              continue;
+            }
+          } catch { /* usa a página */ }
+        }
+        // 2) Página do jogo: lê o botão que a loja mostra para você
         try {
-          const json = await gqlSession(Q_ENTITLED, { namespace: g.namespace, offerId: g.offerId }, { allowBackgroundTab });
-          const r = interpretEntitlement(json);
-          if (r.session === 'logged_out') {
-            session = 'logged_out';
-            break;
-          }
-          if (r.session === 'logged_in') {
-            session = 'logged_in';
-            g.owned = r.owned;
-            g.partial = r.partial;
-            g.ownedCheckedAt = Date.now();
-          } else {
-            error = r.error;
-          }
+          const st = await runInNewTab(g.url, epicPageStateScript, [], { settleMs: 1500 });
+          if (st?.loggedIn === false) return { session: 'logged_out' };
+          if (typeof st?.owned === 'boolean') Object.assign(g, { owned: st.owned, ownedCheckedAt: Date.now() });
+          else error = st?.error || 'Não consegui ler a página do jogo.';
         } catch (err) {
           error = err.message;
         }
       }
-      return { session, error };
+      return { session: 'logged_in', error };
     },
 
     /** Resgata um jogo grátis abrindo a página dele numa aba sem foco. */

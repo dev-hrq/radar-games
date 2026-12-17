@@ -88,7 +88,7 @@ Antes de cada ciclo de resgate, a extensão valida **todas** as lojas monitorada
 
 | Loja | Como sabe se você está conectado |
 |---|---|
-| Epic | Faz uma consulta de biblioteca no GraphQL da loja. Sem sessão, a loja responde `authentication failed`. |
+| Epic | Lê o marcador `isloggedin` do menu da loja (`<egs-navigation isloggedin="true">`). |
 | GOG | Lê `https://www.gog.com/userData.json` → `isLoggedIn`. |
 | Amazon Luna | Abre `luna.amazon.com/claims/home` numa aba sem foco e verifica se houve redirecionamento para o login. |
 | Steam | Lê o atributo `data-userinfo` → `logged_in` da página inicial da loja. |
@@ -132,7 +132,7 @@ Resultados possíveis no histórico: `Resgatado`, `Já estava na biblioteca`, `S
 ### Epic Games Store — estável
 - **Lista:** API pública `freeGamesPromotions` (jogos atuais, próximos e misteriosos).
 - **Detalhes:** GraphQL da loja (`StorePageMapping` e `catalogOffer`): desenvolvedora, editora, lançamento, preço original e logo.
-- **Biblioteca:** GraphQL `Launcher.entitledOfferItems`, com a sua sessão.
+- **Biblioteca:** abre a página do jogo numa aba sem foco e lê o botão que a loja mostra para você: **Obter** = fora da biblioteca; **Na biblioteca** = já é seu. A API `Launcher.entitledOfferItems` não aceita mais o login do navegador (responde 401 mesmo logado). Ela só é usada se voltar a responder.
 - **Resgate:** página do jogo → **Obter** → checkout (confere total zero) → **Fazer pedido**. A Epic costuma pedir CAPTCHA no checkout. Nesse caso o resgate é concluído por você.
 
 ### GOG — estável para brindes
