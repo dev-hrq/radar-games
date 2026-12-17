@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Radar de Jogos Grátis</title>
+  <link rel="icon" href="../../icons/icon32.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <img src="../../icons/icon48.png" alt="" width="28" height="28">
+      <span>Radar de Jogos Grátis</span>
+    </a>
+    <nav class="tabs" aria-label="Seções">
+      <a href="#/" data-route="list">Descobrir</a>
+      <a href="#/sites" data-route="sites">Sites e resgates</a>
+      <a href="#/historico" data-route="history">Histórico</a>
+      <a href="#/config" data-route="settings">Configurações</a>
+    </nav>
+    <div class="topbar-actions">
+      <span class="updated" id="updated"></span>
+      <button class="btn ghost" id="refresh" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        Atualizar
+      </button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main id="view" class="view" aria-live="polite"></main>
+
+  <footer class="footer">
+    Projeto independente, sem vínculo com Epic Games, GOG, Amazon ou Valve. Nenhum dado sai do seu computador —
+    a extensão só conversa diretamente com o site da loja.
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
