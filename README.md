@@ -62,7 +62,7 @@ Extensão para Google Chrome que encontra jogos grátis na **Epic Games Store**,
 A extensão não está na Chrome Web Store. Para instalar:
 
 1. Baixe este repositório: **Code → Download ZIP**. Descompacte numa pasta que você não vá apagar.
-   Ou clone: `git clone https://github.com/<seu-usuario>/radar-jogos-gratis.git`
+   Ou clone: `git clone https://github.com/dev-hrq/radar-games.git`
 2. Abra `chrome://extensions` no Chrome.
 3. Ative o **Modo do desenvolvedor**, no canto superior direito.
 4. Clique em **Carregar sem compactação** e selecione a pasta do projeto, a que contém o `manifest.json`.
